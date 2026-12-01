@@ -10,6 +10,7 @@ import { Input } from "../ui/input";
 import { buttonVariants } from "../ui/button";
 
 import { cn } from "@/lib/utils";
+import { uploadImageFile } from "@/lib/upload-client";
 
 import { Loader2 } from "lucide-react";
 
@@ -35,6 +36,8 @@ const Uploader = ({ onUpload, title, className, reset, multiple = false }) => {
     const files = multiple
       ? Array.from(e.target.files || [])
       : [e.target.files?.[0]];
+    // Allow choosing the same file again after an error.
+    e.target.value = "";
 
     if (files.length === 0 || !files[0]) {
       setError("لطفا ابتدا فایل خود را انتخاب نمایید .");
@@ -53,31 +56,17 @@ const Uploader = ({ onUpload, title, className, reset, multiple = false }) => {
       setUploading(true);
 
       const options = {
-        maxSizeMB: 1,
+        maxSizeMB: 0.9,
         maxWidthOrHeight: 1920,
         useWebWorker: true,
       };
 
       const urls = [];
-      const uploadPromises = files.map(async (file) => {
+      const uploadPromises = files.map(async (file, index) => {
         const compressedFile = await imageCompression(file, options);
 
-        const formData = new FormData();
-        formData.append("file", compressedFile);
-        formData.append("originalName", file.name);
-
-        const res = await fetch("/api/upload", {
-          method: "POST",
-          body: formData,
-        });
-
-        if (!res.ok) {
-          const err = await res.json();
-          throw new Error(err.error || "Upload failed");
-        }
-
-        const data = await res.json();
-        urls.push(data.url);
+        const url = await uploadImageFile(compressedFile, { originalName: file.name });
+        urls[index] = url;
         setUploadedCount((prev) => prev + 1);
       });
 
@@ -94,7 +83,7 @@ const Uploader = ({ onUpload, title, className, reset, multiple = false }) => {
       setUploading(false);
     } catch (error) {
       console.error("Upload error:", error);
-      setError("خطا در آپلود.");
+      setError(error.message || "خطا در آپلود.");
       setUploading(false);
     }
   };

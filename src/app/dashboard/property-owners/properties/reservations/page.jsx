@@ -39,7 +39,7 @@ const Page = async () => {
         itemId: { $in: propertyIds },
       })
         .sort({ createdAt: -1 })
-        .populate("user", "name email phone")
+        .populate("user", "fullName email number")
         .select("_id itemType itemId startDate endDate checkInDate checkOutDate guests totalPrice status specialRequests createdAt user holdExpiresAt hostApprovedAt")
         .lean();
     } catch (error) {

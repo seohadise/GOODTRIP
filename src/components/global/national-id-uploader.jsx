@@ -11,6 +11,7 @@ import { Button } from "../ui/button";
 import { buttonVariants } from "../ui/button";
 
 import { cn } from "@/lib/utils";
+import { uploadImageFile } from "@/lib/upload-client";
 
 import { Loader2, X, Eye, Upload as UploadIcon, CheckCircle } from "lucide-react";
 
@@ -83,23 +84,7 @@ const NationalIdUploader = ({
 
       const compressedFile = await imageCompression(file, options);
 
-      const formData = new FormData();
-      formData.append("file", compressedFile);
-      formData.append("folder", "national-ids");
-      formData.append("originalName", file.name);
-
-      const res = await fetch("/api/upload", {
-        method: "POST",
-        body: formData,
-      });
-
-      if (!res.ok) {
-        const err = await res.json();
-        throw new Error(err.error || "Upload failed");
-      }
-
-      const data = await res.json();
-      const publicUrl = data.url;
+      const publicUrl = await uploadImageFile(compressedFile, { folder: "national-ids", originalName: file.name });
 
       setUploadedUrl(publicUrl);
       onUpload(publicUrl);
@@ -107,7 +92,7 @@ const NationalIdUploader = ({
       setUploading(false);
     } catch (error) {
       console.error("Upload error:", error);
-      setError(errorMessages.upload);
+      setError(error.message || errorMessages.upload);
       setUploading(false);
     }
   };

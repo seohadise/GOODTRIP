@@ -88,7 +88,9 @@ export async function POST(request) {
             .toLowerCase()
             .replace(/[^\u0600-\u06FFa-z0-9\s]/g, "")
             .replace(/\s+/g, "-")
+            .replace(/^-+|-+$/g, "")
             .substring(0, 100);
+        if (!slug) slug = `article-${Date.now()}`;
 
         // Check if slug exists
         const existingArticle = await Article.findOne({ slug });
@@ -116,7 +118,7 @@ export async function POST(request) {
     } catch (error) {
         console.error("Error creating article:", error);
         return NextResponse.json(
-            { success: false, message: "خطا در ایجاد مقاله" },
+            { success: false, message: error?.name === "ValidationError" ? Object.values(error.errors || {})[0]?.message || "اطلاعات مقاله نامعتبر است" : "خطا در ایجاد مقاله" },
             { status: 500 }
         );
     }

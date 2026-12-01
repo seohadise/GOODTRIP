@@ -92,7 +92,7 @@ const AuthFlow = () => {
 
   const profileForm = useForm({
     resolver: zodResolver(completeRegistrationSchema),
-    defaultValues: { fullName: "", type: "property-owner" },
+    defaultValues: { fullName: "", type: "" },
   });
 
   const { mutate: sendOtpMutate, isPending: isSendingOtp } = useMutation({
@@ -290,7 +290,7 @@ const AuthFlow = () => {
                 <Select
                   dir="rtl"
                   onValueChange={field.onChange}
-                  defaultValue={field.value}
+                  value={field.value || undefined}
                 >
                   <FormControl>
                     <SelectTrigger className="w-full">
@@ -298,10 +298,10 @@ const AuthFlow = () => {
                     </SelectTrigger>
                   </FormControl>
                   <SelectContent>
-                    <SelectItem value="property-owner">ملک دار</SelectItem>
+                    <SelectItem value="customer">مسافر (رزرو اقامتگاه)</SelectItem>
+                    <SelectItem value="property-owner">میزبان (ملک دار)</SelectItem>
                     <SelectItem value="bus-owner">اتوبوس دار</SelectItem>
                     <SelectItem value="food-owner">غذا دار</SelectItem>
-                    <SelectItem value="customer">مشتری</SelectItem>
                   </SelectContent>
                 </Select>
                 <FormMessage />

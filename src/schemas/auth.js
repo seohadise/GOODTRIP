@@ -23,7 +23,7 @@ export const completeRegistrationSchema = z.object({
     .min(3, "نام و نام خانوادگی باید حداقل ۳ کاراکتر باشد")
     .trim(),
   type: z.enum(["property-owner", "bus-owner", "food-owner", "customer"], {
-    invalid_type_error: "نوع کاربری نامعتبر است",
+    errorMap: () => ({ message: "لطفا نوع کاربری خود را انتخاب کنید" }),
   }),
 });
 

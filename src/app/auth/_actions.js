@@ -19,9 +19,19 @@ import { getUser } from "@/lib/helpers";
 
 await connectDB();
 
+const toEnglishDigits = (value) =>
+    String(value ?? "")
+        .replace(/[\u06F0-\u06F9]/g, (d) => String(d.charCodeAt(0) - 0x06f0))
+        .replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x0660))
+        .replace(/\s+/g, "");
+
 export const sendOtp = async (data) => {
     try {
-        const safeData = phoneSchema.parse(data);
+        const parsed = phoneSchema.safeParse({ number: toEnglishDigits(data?.number) });
+        if (!parsed.success) {
+            return { success: false, message: parsed.error.issues[0]?.message || "شماره موبایل نامعتبر است" };
+        }
+        const safeData = parsed.data;
 
         const existingUser = await User.findOne({ number: safeData.number });
 
@@ -38,15 +48,28 @@ export const sendOtp = async (data) => {
 
         if (existingUser) {
             existingUser.otp = otp;
+            // Unverified accounts are removed by a 5-minute TTL index counted from
+            // verificationExpires. Restart that window on every new code, otherwise
+            // a new user who asks for a second code is deleted before verifying.
+            if (!existingUser.isVerified) existingUser.verificationExpires = new Date();
             await existingUser.save();
         } else {
             const usersCount = await User.countDocuments();
-            await User.create({
-                number: safeData.number,
-                otp,
-                type: "customer",
-                isAdmin: usersCount === 0,
-            });
+            try {
+                await User.create({
+                    number: safeData.number,
+                    otp,
+                    type: "customer",
+                    isAdmin: usersCount === 0,
+                });
+            } catch (error) {
+                // Double-click on "دریافت کد تایید" creates the same number twice.
+                if (error?.code !== 11000) throw error;
+                await User.updateOne(
+                    { number: safeData.number },
+                    { $set: { otp, verificationExpires: new Date() } }
+                );
+            }
         }
 
         return {
@@ -63,12 +86,21 @@ export const sendOtp = async (data) => {
 
 export const verifyOtpAndLogin = async (data) => {
     try {
-        const { number, otp } = data;
+        const number = toEnglishDigits(data?.number);
+        const otp = toEnglishDigits(data?.otp);
+
+        if (!/^09[0-9]{9}$/.test(number) || !/^[0-9]{4}$/.test(otp)) {
+            return { success: false, message: "کد تایید نامعتبر است" };
+        }
 
         const user = await User.findOne({ number, otp });
 
         if (!user) {
             return { success: false, message: "کد تایید نامعتبر است" };
+        }
+
+        if (user.isBanned) {
+            return { success: false, message: "حساب کاربری مسدود گردیده است" };
         }
 
         if (!user.isVerified) {
@@ -112,7 +144,11 @@ export const completeRegistration = async (data) => {
             return { success: false, message: "کاربری یافت نشد" };
         }
 
-        const safeData = completeRegistrationSchema.parse(data);
+        const parsed = completeRegistrationSchema.safeParse(data);
+        if (!parsed.success) {
+            return { success: false, message: parsed.error.issues[0]?.message || "اطلاعات وارد شده نامعتبر است" };
+        }
+        const safeData = parsed.data;
 
         user.fullName = safeData.fullName;
         user.type = safeData.type;

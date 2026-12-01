@@ -11,6 +11,7 @@ import { Button } from "../ui/button";
 import { buttonVariants } from "../ui/button";
 
 import { cn } from "@/lib/utils";
+import { uploadImageFile } from "@/lib/upload-client";
 
 import { Loader2, X, Eye } from "lucide-react";
 
@@ -36,6 +37,8 @@ const Uploader360 = ({ onUpload, title, className, reset, value = [] }) => {
 
   const handleChange = async (e) => {
     const files = Array.from(e.target.files);
+    // Allow choosing the same file again after an error.
+    e.target.value = "";
 
     if (!files.length) return;
 
@@ -73,26 +76,11 @@ const Uploader360 = ({ onUpload, title, className, reset, value = [] }) => {
       };
 
       const urls = [];
-      const uploadPromises = files.map(async (file) => {
+      const uploadPromises = files.map(async (file, index) => {
         const compressedFile = await imageCompression(file, options);
 
-        const formData = new FormData();
-        formData.append("file", compressedFile);
-        formData.append("folder", "360-images");
-        formData.append("originalName", file.name);
-
-        const res = await fetch("/api/upload", {
-          method: "POST",
-          body: formData,
-        });
-
-        if (!res.ok) {
-          const err = await res.json();
-          throw new Error(err.error || "Upload failed");
-        }
-
-        const data = await res.json();
-        urls.push(data.url);
+        const url = await uploadImageFile(compressedFile, { folder: "360-images", originalName: file.name });
+        urls[index] = url;
         setUploadedCount((prev) => prev + 1);
       });
 
@@ -105,7 +93,7 @@ const Uploader360 = ({ onUpload, title, className, reset, value = [] }) => {
       setUploading(false);
     } catch (error) {
       console.error("Upload error:", error);
-      setError("خطا در آپلود تصاویر 360 درجه.");
+      setError(error.message || "خطا در آپلود تصاویر 360 درجه.");
       setUploading(false);
     }
   };

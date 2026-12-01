@@ -4,7 +4,8 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 
-import { Calendar, MapPin, Users, Clock, Package, Utensils, Home, Hash, Check, X } from "lucide-react";
+import Link from "next/link";
+import { Calendar, MapPin, Users, Clock, Package, Utensils, Home, Hash, Check, X, MessageCircle } from "lucide-react";
 import { formatReservationDate, formatDate, getItemTypeName, getReservationStatusText, getReservationStatusColor } from "@/lib/reservation-utils";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
@@ -110,6 +111,15 @@ const FoodReservationDetails = ({ reservation }) => (
     )}
   </>
 );
+
+const DETAILS_PATHS = {
+  property: "/dashboard/property-owners/properties/reservations",
+  bus: "/dashboard/bus-owners/reservations",
+  food: "/dashboard/food-owners/reservations",
+};
+
+const getDetailsPath = (reservation) =>
+  `${DETAILS_PATHS[reservation.itemType] || DETAILS_PATHS.property}/${reservation._id}`;
 
 const ReservationCard = ({ reservation }) => {
   const router = useRouter();
@@ -222,6 +232,24 @@ const ReservationCard = ({ reservation }) => {
               </div>
             </div>
           )}
+        </div>
+
+        <div className="pt-4 border-t flex flex-col gap-2">
+          {reservation.chat?.count > 0 && (
+            <p className="flex items-center gap-1 text-sm">
+              <MessageCircle className="w-4 h-4 text-muted-foreground" />
+              {reservation.chat.count.toLocaleString("fa-IR")} پیام
+              {reservation.chat.lastFromGuest && (
+                <Badge className="mr-1 bg-blue-100 text-blue-800 hover:bg-blue-100">پیام جدید از مهمان</Badge>
+              )}
+            </p>
+          )}
+          <Button asChild variant="outline" className="w-full">
+            <Link href={`${getDetailsPath(reservation)}#reservation-chat`}>
+              <MessageCircle className="w-4 h-4" />
+              مشاهده جزئیات و گفت‌وگو با مهمان
+            </Link>
+          </Button>
         </div>
 
         {/* دکمه‌های تایید/رد برای رزروهای در انتظار */}

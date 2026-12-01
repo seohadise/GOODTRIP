@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { uploadImageFile } from "@/lib/upload-client";
 
 import Back from "../global/back";
 
@@ -142,27 +143,12 @@ const Profile = ({ user }) => {
       const options = { maxSizeMB: 1, maxWidthOrHeight: 400, useWebWorker: true };
       const compressedFile = await imageCompression(file, options);
 
-      const formData = new FormData();
-      formData.append("file", compressedFile);
-      formData.append("folder", "avatars");
-      formData.append("originalName", file.name);
-
-      const res = await fetch("/api/upload", {
-        method: "POST",
-        body: formData,
-      });
-
-      if (!res.ok) {
-        const err = await res.json();
-        throw new Error(err.error || "Upload failed");
-      }
-
-      const data = await res.json();
-      setAvatarUrl(data.url);
-      form.setValue("avatar", data.url, { shouldDirty: true });
+      const url = await uploadImageFile(compressedFile, { folder: "avatars", originalName: file.name });
+      setAvatarUrl(url);
+      form.setValue("avatar", url, { shouldDirty: true });
       toast.success("عکس پروفایل با موفقیت آپلود شد");
     } catch (error) {
-      toast.error("خطا در آپلود عکس پروفایل");
+      toast.error(error.message || "خطا در آپلود عکس پروفایل");
     } finally {
       setAvatarUploading(false);
       if (fileInputRef.current) fileInputRef.current.value = "";

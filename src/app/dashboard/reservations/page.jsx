@@ -39,6 +39,30 @@ const Page = async () => {
       reservations = [];
     }
 
+    // تعداد پیام‌های گفت‌وگو و فرستندهٔ آخرین پیام برای هر رزرو
+    const chatSummaries = new Map();
+    try {
+      const summaries = await Reservation.aggregate([
+        { $match: { targetUser: user._id, "chatMessages.0": { $exists: true } } },
+        {
+          $project: {
+            count: { $size: "$chatMessages" },
+            lastSender: { $arrayElemAt: ["$chatMessages.sender", -1] },
+            lastSentAt: { $arrayElemAt: ["$chatMessages.sentAt", -1] },
+          },
+        },
+      ]);
+      for (const summary of summaries) {
+        chatSummaries.set(String(summary._id), {
+          count: summary.count,
+          lastFromGuest: String(summary.lastSender) !== String(user._id),
+          lastSentAt: summary.lastSentAt ? summary.lastSentAt.toISOString() : null,
+        });
+      }
+    } catch (error) {
+      console.log("Error fetching chat summaries:", error);
+    }
+
     // واکشی اطلاعات تکمیلی برای هر آیتم رزرو شده
     const populatedReservations = await Promise.all(
       reservations.map(async (reservation) => {
@@ -88,8 +112,9 @@ const Page = async () => {
     );
 
     // تبدیل ObjectId به string برای JSON serialization
-    const safeReservations = populatedReservations.map(reservation => ({
+    const safeReservations = JSON.parse(JSON.stringify(populatedReservations.map(reservation => ({
       ...reservation,
+      chat: chatSummaries.get(String(reservation._id)) || { count: 0, lastFromGuest: false, lastSentAt: null },
       _id: reservation._id.toString(),
       itemId: reservation.itemId ? reservation.itemId.toString() : null,
       targetUser: reservation.targetUser ? reservation.targetUser.toString() : null,
@@ -103,11 +128,14 @@ const Page = async () => {
         phone: reservation.user?.number || "نامشخص",
         email: ""
       }
-    }));
+    }))));
 
     return (
       <div className="space-y-4 p-4">
         <h1 className="text-2xl font-bold">رزرو‌های دریافتی</h1>
+        <p className="text-sm text-muted-foreground">
+          پیام‌های مهمانان در صفحهٔ جزئیات هر رزرو نمایش داده می‌شود. برای پاسخ، روی «گفت‌وگو با مهمان» بزنید.
+        </p>
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {safeReservations.length > 0 ? (

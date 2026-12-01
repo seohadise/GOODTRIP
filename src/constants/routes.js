@@ -4,7 +4,7 @@ export const propertyOwnerRoutes = [
         path: "/dashboard/property-owners",
     },
     {
-        label: "رزرو ها",
+        label: "رزرو ها و گفت‌وگوها",
         path: "/dashboard/reservations",
     },
     {
@@ -62,6 +62,10 @@ export const adminRoutes = [
     {
         label: "رزرو ها",
         path: "/iso/reservations",
+    },
+    {
+        label: "گفت‌وگوها",
+        path: "/iso/chats",
     },
     {
         label: "کارمزدها",

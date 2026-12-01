@@ -191,12 +191,12 @@ const PropertyReservations = ({ reservations, properties }) => {
                       <Separator className="my-2" />
                       <div className="flex items-center gap-2">
                         <User className="w-4 h-4 text-muted-foreground" />
-                        <span>{reservation.user.name || "کاربر ناشناس"}</span>
+                        <span>{reservation.user.fullName || "کاربر ناشناس"}</span>
                       </div>
-                      {reservation.user.phone && (
+                      {reservation.user.number && (
                         <div className="flex items-center gap-2">
                           <Phone className="w-4 h-4 text-muted-foreground" />
-                          <span>{reservation.user.phone}</span>
+                          <span dir="ltr">{reservation.user.number}</span>
                         </div>
                       )}
                       {reservation.user.email && (
@@ -243,11 +243,11 @@ const PropertyReservations = ({ reservations, properties }) => {
 
                 <div className="flex items-center justify-between gap-2">
                   <Link
-                    href={`/dashboard/property-owners/properties/reservations/${reservation._id}`}
+                    href={`/dashboard/property-owners/properties/reservations/${reservation._id}#reservation-chat`}
                     className="w-full"
                   >
                     <Button variant="outline" className="w-full">
-                      مشاهده جزئیات
+                      جزئیات و گفت‌وگو
                     </Button>
                   </Link>
                   {reservation.status === "pending" && !reservation.holdExpiresAt && (

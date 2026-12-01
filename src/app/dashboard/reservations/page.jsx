@@ -134,7 +134,7 @@ const Page = async () => {
       <div className="space-y-4 p-4">
         <h1 className="text-2xl font-bold">رزرو‌های دریافتی</h1>
         <p className="text-sm text-muted-foreground">
-          پیام‌های مهمانان در صفحهٔ جزئیات هر رزرو نمایش داده می‌شود. برای پاسخ، روی «گفت‌وگو با مهمان» بزنید.
+          پیام‌های مهمانان در صفحهٔ جزئیات هر رزرو نمایش داده می‌شود. برای پاسخ، روی «مشاهده جزئیات و گفت‌وگو با مهمان» بزنید.
         </p>
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">

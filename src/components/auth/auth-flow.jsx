@@ -290,7 +290,7 @@ const AuthFlow = () => {
                 <Select
                   dir="rtl"
                   onValueChange={field.onChange}
-                  value={field.value || undefined}
+                  value={field.value}
                 >
                   <FormControl>
                     <SelectTrigger className="w-full">

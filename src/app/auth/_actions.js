@@ -65,6 +65,10 @@ export const sendOtp = async (data) => {
             } catch (error) {
                 // Double-click on "دریافت کد تایید" creates the same number twice.
                 if (error?.code !== 11000) throw error;
+                if (!error?.keyPattern?.number) {
+                    console.error("Create user duplicate key:", error.message);
+                    return { success: false, message: "خطا در ایجاد حساب کاربری. لطفاً چند لحظه بعد دوباره تلاش کنید." };
+                }
                 await User.updateOne(
                     { number: safeData.number },
                     { $set: { otp, verificationExpires: new Date() } }

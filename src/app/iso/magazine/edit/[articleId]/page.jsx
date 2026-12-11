@@ -157,6 +157,7 @@ const EditArticlePage = () => {
                       src={coverImage}
                       alt="Cover"
                       fill
+                      unoptimized
                       className="object-cover rounded-lg"
                     />
                     <Button

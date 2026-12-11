@@ -1,4 +1,6 @@
 import "@/styles/globals.css";
+// Loaded globally so the 360° viewer (a next/dynamic component) always finds its stylesheet.
+import "@photo-sphere-viewer/core/index.css";
 
 import localFont from "next/font/local";
 import Script from "next/script";

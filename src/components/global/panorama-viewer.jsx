@@ -3,6 +3,26 @@
 import { useEffect, useRef, useState } from "react";
 import "@photo-sphere-viewer/core/index.css";
 
+// This component is loaded with next/dynamic, so its CSS chunk can arrive a moment
+// after the JS. PhotoSphereViewer checks the "--psv-core-loaded" CSS variable when
+// the Viewer is created and logs "stylesheet is not loaded" if it is missing, so wait
+// until the stylesheet is applied first (at most about 3 seconds).
+const waitForStylesheet = async (parent, isCancelled) => {
+  const probe = document.createElement("div");
+  probe.className = "psv-container";
+  probe.style.cssText = "position:absolute;width:0;height:0;visibility:hidden;";
+  parent.appendChild(probe);
+  try {
+    for (let i = 0; i < 60; i++) {
+      if (isCancelled()) return;
+      if (getComputedStyle(probe).getPropertyValue("--psv-core-loaded").trim()) return;
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+  } finally {
+    probe.remove();
+  }
+};
+
 const PanoramaViewer = ({ src, alt = "360° view" }) => {
   const containerRef = useRef(null);
   const viewerRef = useRef(null);
@@ -18,6 +38,9 @@ const PanoramaViewer = ({ src, alt = "360° view" }) => {
     const initViewer = async () => {
       try {
         const { Viewer } = await import("@photo-sphere-viewer/core");
+        if (cancelled || !containerRef.current) return;
+
+        await waitForStylesheet(containerRef.current, () => cancelled);
         if (cancelled || !containerRef.current) return;
 
         viewer = new Viewer({
@@ -62,7 +85,7 @@ const PanoramaViewer = ({ src, alt = "360° view" }) => {
   }
 
   return (
-    <div className="relative w-full h-full">
+    <div className="relative w-full h-full" aria-label={alt}>
       {isLoading && (
         <div className="absolute inset-0 flex items-center justify-center bg-muted rounded-lg z-10">
           <div className="flex flex-col items-center gap-2">

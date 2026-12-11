@@ -13,6 +13,7 @@ import {
     sendReservationRejectedSMSToUser,
     sendReservationConfirmedSMSToUser,
     sendSMSByPattern,
+    BOOKING_APPROVED_PAYMENT_PATTERN,
 } from "@/lib/sms-service";
 
 const HOST_REVIEW_MS = 30 * 60 * 1000;
@@ -91,13 +92,22 @@ const notify = async (reservation, event) => {
         if (event === "requested") {
             await sendAllReservationNotifications({ ...info, itemName: `${itemName}، ${range}` });
         } else if (event === "approved") {
-            const pattern = Number(process.env.BOOKING_APPROVED_SMS_PATTERN_ID);
-            if (Number.isSafeInteger(pattern) && pattern > 0 && guest?.number && process.env.BASE_URL) {
-                const paymentUrl = new URL(`/payment/reservation/${reservation._id}`, process.env.BASE_URL).href;
-                await sendSMSByPattern(guest.number, pattern, [itemName, range, paymentUrl]);
+            const pattern = Number(process.env.BOOKING_APPROVED_SMS_PATTERN_ID || BOOKING_APPROVED_PAYMENT_PATTERN);
+            if (Number.isSafeInteger(pattern) && pattern > 0 && guest?.number) {
+                // الگوی اطلاع‌رسانی بدون لینک (ملی پیامک لینک پرداخت را در متغیر قبول نمی‌کند):
+                // {0} نام اقامتگاه، {1} بازهٔ تاریخ. «;» جداکنندهٔ متغیرهاست و نباید داخل مقدار باشد.
+                const clean = (value) => String(value).replace(/;/g, "،");
+                await sendSMSByPattern(guest.number, pattern, [clean(itemName), clean(range)]);
             } else if (guest?.number) {
-                // بدون الگوی اختصاصی، از الگوی موجود «تأیید رزرو» استفاده می‌شود تا مهمان بی‌خبر نماند.
-                await sendReservationConfirmedSMSToUser(guest.number, host?.fullName || "میزبان", "property", `${itemName}، لطفاً پرداخت کنید`);
+                // بدون الگوی اختصاصی، از الگوی موجود «تأیید رزرو» (437704) استفاده می‌شود تا مهمان بی‌خبر نماند.
+                // متن آن الگو ثابت است: «درخواست رزرو ملک {0} شما توسط ملکدار {1} تایید شد سفر خوش!»
+                // پس یادآوری پرداخت داخل پرانتز بعد از نام ملک می‌آید تا جمله به‌هم نریزد.
+                await sendReservationConfirmedSMSToUser(
+                    guest.number,
+                    host?.fullName || "میزبان",
+                    "property",
+                    `${itemName} (برای قطعی شدن، تا ۳۰ دقیقه در سایت پرداخت کنید)`
+                );
             }
         } else if (event === "confirmed") {
             await sendConfirmationNotification(info);
@@ -337,8 +347,16 @@ const ZARINPAL_ERRORS = {
 
 export async function startPropertyGateway(id, userId) {
     const reservation = await payableHold(id, userId);
-    const merchant = process.env.ZARINPAL_MERCHANT_ID;
-    if (!merchant || !process.env.BASE_URL) throw new BookingError("تنظیمات درگاه پرداخت کامل نیست.", 503);
+    const merchant = (process.env.ZARINPAL_MERCHANT_ID || "").trim();
+    const baseUrl = (process.env.BASE_URL || "").trim().replace(/\/+$/, "");
+    if (!merchant || !baseUrl) throw new BookingError("تنظیمات درگاه پرداخت کامل نیست (ZARINPAL_MERCHANT_ID یا BASE_URL در فایل .env خالی است).", 503);
+    // دو اشتباه رایج تنظیمات که زرین‌پال با کد ‎-9 رد می‌کند، پیش از ارسال بررسی می‌شوند.
+    if (!/^https?:\/\/[^\s/]+\.[^\s/]+/i.test(baseUrl)) {
+        throw new BookingError(`BASE_URL در فایل .env باید آدرس کامل سایت با https:// باشد (مقدار فعلی: ${baseUrl}).`, 503);
+    }
+    if (merchant.length !== 36) {
+        throw new BookingError(`مرچنت کد زرین‌پال (ZARINPAL_MERCHANT_ID) باید ۳۶ کاراکتر باشد؛ مقدار فعلی ${merchant.length} کاراکتر است.`, 503);
+    }
     if (reservation.amount < 1000) throw new BookingError("مبلغ پرداخت آنلاین کمتر از حداقل درگاه است.", 400);
     let response;
     try {
@@ -346,10 +364,10 @@ export async function startPropertyGateway(id, userId) {
             method: "POST",
             headers: { "Content-Type": "application/json", Accept: "application/json" },
             body: JSON.stringify({
-                merchant_id: merchant.trim(),
+                merchant_id: merchant,
                 amount: reservation.amount * 10,
                 description: "پرداخت بیعانه رزرو اقامتگاه",
-                callback_url: `${process.env.BASE_URL.trim().replace(/\/+$/, "")}/api/payment/verify`,
+                callback_url: `${baseUrl}/api/payment/verify`,
             }),
             signal: AbortSignal.timeout(15000),
         });
@@ -366,7 +384,14 @@ export async function startPropertyGateway(id, userId) {
             httpStatus: response.status, code, message: errors.message, validations: errors.validations,
             amountRial: reservation.amount * 10, baseUrl: process.env.BASE_URL,
         }));
-        throw new BookingError(`درگاه پرداخت درخواست را نپذیرفت (کد ${code}). ${ZARINPAL_ERRORS[code] || "لطفاً با پشتیبانی سایت تماس بگیرید."}`, 502);
+        // زرین‌پال در خطای ‎-9 می‌گوید کدام فیلد نامعتبر بوده؛ همان را در پیام هم نشان می‌دهیم.
+        const flatten = (value) => value == null ? []
+            : typeof value === "string" ? [value]
+            : Array.isArray(value) ? value.flatMap(flatten)
+            : typeof value === "object" ? Object.entries(value).flatMap(([field, v]) => flatten(v).map(text => `${field}: ${text}`))
+            : [String(value)];
+        const detail = flatten(errors.validations).slice(0, 3).join(" | ") || errors.message || "";
+        throw new BookingError(`درگاه پرداخت درخواست را نپذیرفت (کد ${code}). ${ZARINPAL_ERRORS[code] || "لطفاً با پشتیبانی سایت تماس بگیرید."}${detail ? ` [${detail}]` : ""}`, 502);
     }
     await payableHold(id, userId);
     const payment = await Payment.create({

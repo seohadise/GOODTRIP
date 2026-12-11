@@ -111,6 +111,7 @@ const NewArticlePage = () => {
                       src={coverImage}
                       alt="Cover"
                       fill
+                      unoptimized
                       className="object-cover rounded-lg"
                     />
                     <Button

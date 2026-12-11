@@ -50,8 +50,7 @@ const schema = new mongoose.Schema(
     }
 );
 
-// Index for faster queries
-schema.index({ slug: 1 });
+// Index for faster queries (slug already has a unique index from the field definition)
 schema.index({ status: 1, publishedAt: -1 });
 schema.index({ tags: 1 });
 

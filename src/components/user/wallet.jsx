@@ -133,8 +133,8 @@ const UserWallet = ({ user, transactions = [] }) => {
   const handleCharge = async () => {
     const amount = parseInt(chargeAmount);
     
-    if (!amount || amount < 1000) {
-      toast.error("حداقل مبلغ شارژ 1,000 تومان است");
+    if (!amount || amount < 1500) {
+      toast.error("حداقل مبلغ شارژ ۱٬۵۰۰ تومان است");
       return;
     }
 
@@ -171,7 +171,7 @@ const UserWallet = ({ user, transactions = [] }) => {
   };
 
   // Quick charge amounts
-  const quickAmounts = [1000, 5000, 10000, 50000, 100000];
+  const quickAmounts = [2000, 5000, 10000, 50000, 100000];
 
   // Handle withdrawal request
   const handleWithdraw = async () => {

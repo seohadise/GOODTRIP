@@ -18,9 +18,10 @@ export async function POST(request) {
         const { amount } = await request.json();
 
         // Validate amount
-        if (!amount || amount < 1000) {
+        // حداقل مبلغ زرین‌پال ۱۵٬۰۰۰ ریال (۱٬۵۰۰ تومان) است.
+        if (!amount || amount < 1500) {
             return NextResponse.json(
-                { success: false, message: "حداقل مبلغ شارژ 1,000 تومان است (v2)" },
+                { success: false, message: "حداقل مبلغ شارژ ۱٬۵۰۰ تومان است" },
                 { status: 400 }
             );
         }

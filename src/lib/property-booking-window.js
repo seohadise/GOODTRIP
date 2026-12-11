@@ -335,6 +335,8 @@ export async function payPropertyHoldFromWallet(id, userId) {
     return result.payment;
 }
 
+const ZARINPAL_MIN_TOMAN = 1500;
+
 // پیام‌های رایج خطای درخواست پرداخت زرین‌پال (نسخهٔ ۴)
 const ZARINPAL_ERRORS = {
     "-9": "اطلاعات ارسالی به درگاه نامعتبر است (مبلغ یا آدرس بازگشت را بررسی کنید).",
@@ -357,7 +359,10 @@ export async function startPropertyGateway(id, userId) {
     if (merchant.length !== 36) {
         throw new BookingError(`مرچنت کد زرین‌پال (ZARINPAL_MERCHANT_ID) باید ۳۶ کاراکتر باشد؛ مقدار فعلی ${merchant.length} کاراکتر است.`, 503);
     }
-    if (reservation.amount < 1000) throw new BookingError("مبلغ پرداخت آنلاین کمتر از حداقل درگاه است.", 400);
+    // حداقل مبلغ قابل پرداخت در زرین‌پال ۱۵٬۰۰۰ ریال (۱٬۵۰۰ تومان) است؛ مبلغ کمتر با کد ‎-9 رد می‌شود.
+    if (reservation.amount < ZARINPAL_MIN_TOMAN) {
+        throw new BookingError(`حداقل مبلغ پرداخت آنلاین ${ZARINPAL_MIN_TOMAN.toLocaleString("fa-IR")} تومان است و مبلغ این رزرو ${Number(reservation.amount).toLocaleString("fa-IR")} تومان است. لطفاً از کیف پول پرداخت کنید یا قیمت اقامتگاه را بیشتر کنید.`, 400);
+    }
     let response;
     try {
         response = await fetch("https://api.zarinpal.com/pg/v4/payment/request.json", {
